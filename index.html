@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fingertip Image Viewer</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color: #152247; background: #f1f4fa; font: 16px/1.5 system-ui, sans-serif; }
+  body { margin: 0; }
+  button, select { font: inherit; }
+  main { width: min(calc(100% - 32px), 1040px); margin: clamp(18px, 5vw, 64px) auto; }
+  header { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+  h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.8rem); line-height: 1.03; letter-spacing: -.065em; }
+  p { margin: 0; }
+  header p { margin-top: 10px; color: #495877; }
+  .workspace { background: white; padding: clamp(10px, 2.4vw, 26px); border: 1px solid #dce3f0; border-radius: 22px; box-shadow: 0 16px 45px #23356812; }
+  .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .controls button { display: flex; align-items: center; gap: 9px; padding: 10px; border: 1px solid #d7e0f1; border-radius: 10px; color: #172950; background: #f5f7fc; text-align: left; cursor: pointer; font-weight: 650; }
+  .controls button:hover { background: #e9efff; }
+  .controls button[aria-pressed="true"] { background: #234fc2; color: white; border-color: #234fc2; }
+  kbd { display: grid; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 5px; background: #152b6620; font: 650 .85rem ui-monospace, monospace; }
+  [aria-pressed="true"] kbd { background: #ffffff30; }
+  .labels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0 7px; font-size: .9rem; font-weight: 700; }
+  .labels span:nth-child(2) { padding-left: 2px; }
+  #panels { overflow: hidden; border-radius: 12px; background: #101932; }
+  canvas { display: block; width: 100% !important; height: auto !important; }
+  footer { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-top: 14px; }
+  .device { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  select, #camera-retry { max-width: min(100%, 260px); padding: 6px 9px; border: 1px solid #bdc9e2; border-radius: 7px; background: white; color: #172950; }
+  #camera-retry { cursor: pointer; }
+  .status { color: #495877; font-size: .9rem; }
+  #mode-help { margin-top: 10px; color: #495877; min-height: 1.5em; }
+  :focus-visible { outline: 3px solid #597eea; outline-offset: 2px; }
+  @media (max-width: 560px) {
+    header { display: block; }
+    .controls { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Fingertip Image Viewer</h1>
+      <p>Point with your index finger. Change modes with the keyboard or the buttons below.</p>
+    </div>
+  </header>
+  <section class="workspace" aria-label="Image viewer">
+    <div class="controls" role="group" aria-label="Interaction mode">
+      <button type="button" data-mode="e" aria-pressed="true"><kbd>E</kbd> Original</button>
+      <button type="button" data-mode="v" aria-pressed="false"><kbd>V</kbd> Reveal</button>
+      <button type="button" data-mode="m" aria-pressed="false"><kbd>M</kbd> Magnify</button>
+      <button type="button" data-mode="p" aria-pressed="false"><kbd>P</kbd> Pose</button>
+    </div>
+    <p id="mode-help" aria-live="polite">Move your index finger to position the marker.</p>
+    <div class="labels"><span>Image</span><span>Camera preview</span></div>
+    <div id="panels"></div>
+    <footer>
+      <div class="device">
+        <label for="camera-select">Camera</label>
+        <select id="camera-select"><option value="">Automatic</option></select>
+        <button type="button" id="camera-retry" hidden>Restart camera</button>
+      </div>
+      <div class="status">
+        <p id="camera-status" role="status">Waiting for camera permission…</p>
+        <p id="pose-status" role="status">Loading BodyPose…</p>
+      </div>
+    </footer>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ml5@1.3.1/dist/ml5.min.js"></script>
+<script src="sketch.js"></script>
+</body>
+</html>
