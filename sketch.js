@@ -206,6 +206,34 @@ async function detectPhotoPoses() {
     connections = detector.getConnections();
     const detected = await detector.detect(photo);
     poses = detected.filter((pose) => pose.box);
+    // Recheck the foreground at a larger scale when figures overlap.
+    try {
+      const focusedDetector = ml5.bodyPose("MoveNet", {
+        modelType: "SINGLEPOSE_THUNDER",
+        enableSmoothing: false,
+      });
+      await focusedDetector.ready;
+      const cropWidth = Math.ceil(photo.width * 0.55);
+      for (const offset of [0, photo.width - cropWidth]) {
+        const crop = photo.get(offset, 0, cropWidth, photo.height);
+        for (const pose of await focusedDetector.detect(crop)) {
+          const keypoints = pose.keypoints.map((point) => ({ ...point, x: point.x + offset }));
+          const visible = keypoints.filter((point) => point.confidence >= 0.45);
+          if (visible.length < 8) continue;
+          const xMin = Math.min(...visible.map((point) => point.x)) - 14;
+          const xMax = Math.max(...visible.map((point) => point.x)) + 14;
+          const yMin = Math.min(...visible.map((point) => point.y)) - 18;
+          const yMax = Math.max(...visible.map((point) => point.y)) + 12;
+          const box = { xMin, xMax, yMin, yMax, width: xMax - xMin, height: yMax - yMin };
+          const center = (xMin + xMax) / 2;
+          if (box.height < photo.height * 0.35 || (center < photo.width / 2) !== (offset === 0)) continue;
+          if (poses.some(({ box: existing }) => overlappingPose(box, existing))) continue;
+          poses.push({ box, keypoints });
+        }
+      }
+    } catch (error) {
+      console.warn("Supplementary pose pass unavailable:", error);
+    }
     status.textContent = poses.length
       ? `BodyPose ready. ${poses.length} detected in the photo.`
       : "BodyPose found no people in this photo.";
@@ -213,6 +241,12 @@ async function detectPhotoPoses() {
     status.textContent = "BodyPose unavailable. Check your internet connection and reload.";
     console.error(error);
   }
+}
+
+function overlappingPose(a, b) {
+  const width = Math.max(0, Math.min(a.xMax, b.xMax) - Math.max(a.xMin, b.xMin));
+  const height = Math.max(0, Math.min(a.yMax, b.yMax) - Math.max(a.yMin, b.yMin));
+  return width * height > 0.5 * Math.min(a.width * a.height, b.width * b.height);
 }
 
 function cameraCrop() {
@@ -348,3 +382,4 @@ function selectMode(shortcut) {
 function keyReleased() {
   selectMode(key.toLowerCase());
 }
+
