@@ -260,6 +260,9 @@ function draw() {
   ctx.beginPath();
   ctx.rect(CAMERA_X, 0, PANEL, PANEL);
   ctx.clip();
+  if (mode === "Magnify" && thumb) {
+    marker(CAMERA_X + thumb.x, thumb.y, "#ffcf60");
+  }
   marker(CAMERA_X + index.x, index.y, "#52f0d1");
   ctx.restore();
 }
