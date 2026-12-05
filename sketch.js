@@ -134,9 +134,16 @@ async function startHandTracking(deviceId = "") {
 }
 
 async function trackHands(video, detector, status, retry) {
+  // Infer on the same square crop that the user sees. A canvas also gives
+  // the model one consistent pixel size across phone camera orientations.
+  const frame = document.createElement("canvas");
+  frame.width = frame.height = PANEL;
+  const context = frame.getContext("2d");
   try {
     while (camera === video) {
-      const [hand] = await detector.detect(video);
+      const crop = cameraCrop();
+      context.drawImage(video, crop.x, crop.y, crop.size, crop.size, 0, 0, PANEL, PANEL);
+      const [hand] = await detector.detect(frame);
       if (camera !== video) return;
       const index = hand && mapCameraPoint(hand.index_finger_tip);
       const thumb = hand && mapCameraPoint(hand.thumb_tip);
@@ -148,7 +155,13 @@ async function trackHands(video, detector, status, retry) {
         thumb: smoothPoint(thumb, previous?.thumb, elapsed),
       } : null;
       lastHandFrame = now;
-      const message = index ? "Index fingertip detected." : "Show your hand in the camera preview.";
+      const message = index
+        ? mode === "Magnify" && !thumb
+          ? "Index fingertip detected. Keep your thumb inside the preview."
+          : "Index fingertip detected."
+        : hand
+          ? "Hand detected. Move your index fingertip into the preview."
+          : "HandPose ready. Hold your open hand in the centre of the preview.";
       if (status.textContent !== message) status.textContent = message;
       await new Promise(requestAnimationFrame);
     }
@@ -209,10 +222,8 @@ function cameraCrop() {
 
 function mapCameraPoint(point) {
   if (!point) return null;
-  const crop = cameraCrop();
-  const rawX = (point.x - crop.x) / crop.size;
-  const x = PANEL * (mirrorCamera ? 1 - rawX : rawX);
-  const y = PANEL * (point.y - crop.y) / crop.size;
+  const x = mirrorCamera ? PANEL - point.x : point.x;
+  const y = point.y;
   return x >= 0 && x <= PANEL && y >= 0 && y <= PANEL ? { x, y } : null;
 }
 
