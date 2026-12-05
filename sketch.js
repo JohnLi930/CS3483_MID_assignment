@@ -53,14 +53,30 @@ function setup() {
   detectPhotoPoses();
 }
 
+function cameraOptionLabel(label, facingMode, index) {
+  if (/ultra[- ]?wide|超廣角|超广角/i.test(label)) return "Ultra-wide camera";
+  if (/(dual.*wide|雙廣角|双广角)/i.test(label)) return "Rear dual wide-angle camera";
+  if (/telephoto|望遠|長焦|长焦/i.test(label)) return "Telephoto camera";
+  if (facingMode === "user" || /front|前置|前鏡頭|前摄/i.test(label)) return "Front camera";
+  if (facingMode === "environment" || /back|rear|後置|后置/i.test(label)) return "Rear camera";
+  // Keep English hardware names, and give other device labels a neutral name.
+  return /^[\x20-\x7e]+$/.test(label) ? label : `Camera ${index + 1}`;
+}
+
 async function refreshCameraList() {
   const select = document.querySelector("#camera-select");
-  const active = camera?.srcObject.getVideoTracks()[0]?.getSettings().deviceId;
+  const settings = camera?.srcObject.getVideoTracks()[0]?.getSettings();
+  const active = settings?.deviceId;
   const devices = await navigator.mediaDevices.enumerateDevices();
   const inputs = devices.filter((device) => device.kind === "videoinput" && device.deviceId);
+  const labels = inputs.map((device, index) => cameraOptionLabel(
+    device.label, device.deviceId === active ? settings?.facingMode : undefined, index,
+  ));
   select.replaceChildren(new Option("Automatic", ""));
   inputs.forEach((device, index) => {
-    select.add(new Option(device.label || `Camera ${index + 1}`, device.deviceId));
+    const label = labels[index];
+    const duplicate = labels.indexOf(label) !== labels.lastIndexOf(label);
+    select.add(new Option(duplicate ? `${label} (${index + 1})` : label, device.deviceId));
   });
   if (inputs.some((device) => device.deviceId === active)) select.value = active;
 }
