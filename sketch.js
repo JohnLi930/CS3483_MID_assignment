@@ -18,6 +18,9 @@ let photo;
 let blurred;
 let camera;
 let handDetector;
+let trackingLoop;
+let mirrorOverride = null;
+let mirrorCamera = true;
 let mode = "Original";
 let fingertips = null;
 let lastHandFrame = 0;
@@ -35,6 +38,10 @@ function setup() {
   blurred.filter(BLUR, 9);
   const cameraSelect = document.querySelector("#camera-select");
   cameraSelect.addEventListener("change", () => startHandTracking(cameraSelect.value));
+  document.querySelector("#camera-mirror").addEventListener("click", () => {
+    mirrorOverride = !mirrorCamera;
+    updateMirror();
+  });
   document.querySelector("#camera-retry").addEventListener("click", () => startHandTracking(cameraSelect.value));
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.addEventListener("click", () => selectMode(button.dataset.mode));
@@ -68,6 +75,7 @@ async function startHandTracking(deviceId = "") {
   camera?.srcObject.getTracks().forEach((track) => track.stop());
   camera = null;
   fingertips = null;
+  const previousTracking = trackingLoop;
 
   let stream;
   try {
@@ -87,6 +95,7 @@ async function startHandTracking(deviceId = "") {
     video.width = video.videoWidth;
     video.height = video.videoHeight;
     camera = video;
+    updateMirror();
     stream.getVideoTracks()[0].addEventListener("ended", () => {
       if (camera !== video) return;
       camera = null;
@@ -102,12 +111,19 @@ async function startHandTracking(deviceId = "") {
       handDetector.catch(() => { handDetector = null; });
     }
     const detector = await handDetector;
-    trackHands(video, detector, status, retry);
+    await previousTracking;
+    if (camera === video) trackingLoop = trackHands(video, detector, status, retry);
   } catch (error) {
     stream?.getTracks().forEach((track) => track.stop());
     camera = null;
+    const cameraErrors = {
+      NotAllowedError: "Camera permission denied. Allow access in your browser, then restart.",
+      NotFoundError: "No camera found. Connect a camera or open this page on your phone.",
+      NotReadableError: "Camera is busy. Close other apps using it, then restart.",
+      OverconstrainedError: "This camera is unavailable. Choose Automatic or another camera.",
+    };
     const message = navigator.mediaDevices
-      ? "Camera unavailable. Check permissions or select another camera."
+      ? cameraErrors[error.name] || "Could not start the camera or HandPose. Try restarting."
       : "Camera access requires HTTPS or localhost.";
     status.textContent = message;
     retry.hidden = false;
@@ -124,8 +140,14 @@ async function trackHands(video, detector, status, retry) {
       if (camera !== video) return;
       const index = hand && mapCameraPoint(hand.index_finger_tip);
       const thumb = hand && mapCameraPoint(hand.thumb_tip);
-      fingertips = index ? { index, thumb } : null;
-      lastHandFrame = performance.now();
+      const now = performance.now();
+      const elapsed = now - lastHandFrame;
+      const previous = elapsed <= 250 ? fingertips : null;
+      fingertips = index ? {
+        index: smoothPoint(index, previous?.index, elapsed),
+        thumb: smoothPoint(thumb, previous?.thumb, elapsed),
+      } : null;
+      lastHandFrame = now;
       const message = index ? "Index fingertip detected." : "Show your hand in the camera preview.";
       if (status.textContent !== message) status.textContent = message;
       await new Promise(requestAnimationFrame);
@@ -137,6 +159,25 @@ async function trackHands(video, detector, status, retry) {
     retry.hidden = false;
     console.error(error);
   }
+}
+
+function smoothPoint(point, previous, elapsed) {
+  if (!point || !previous) return point;
+  // Keep deliberate gestures responsive while damping small landmark changes.
+  const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
+  const timeConstant = 95 / (1 + distance / 18);
+  const weight = 1 - Math.exp(-elapsed / timeConstant);
+  return {
+    x: previous.x + (point.x - previous.x) * weight,
+    y: previous.y + (point.y - previous.y) * weight,
+  };
+}
+
+function updateMirror() {
+  const facing = camera?.srcObject.getVideoTracks()[0]?.getSettings().facingMode;
+  mirrorCamera = mirrorOverride ?? (facing !== "environment");
+  fingertips = null;
+  document.querySelector("#camera-mirror").setAttribute("aria-pressed", String(mirrorCamera));
 }
 
 async function detectPhotoPoses() {
@@ -169,7 +210,8 @@ function cameraCrop() {
 function mapCameraPoint(point) {
   if (!point) return null;
   const crop = cameraCrop();
-  const x = PANEL * (1 - (point.x - crop.x) / crop.size);
+  const rawX = (point.x - crop.x) / crop.size;
+  const x = PANEL * (mirrorCamera ? 1 - rawX : rawX);
   const y = PANEL * (point.y - crop.y) / crop.size;
   return x >= 0 && x <= PANEL && y >= 0 && y <= PANEL ? { x, y } : null;
 }
@@ -180,8 +222,8 @@ function draw() {
     const crop = cameraCrop();
     const ctx = drawingContext;
     ctx.save();
-    ctx.translate(CAMERA_X + PANEL, 0);
-    ctx.scale(-1, 1);
+    ctx.translate(CAMERA_X + (mirrorCamera ? PANEL : 0), 0);
+    if (mirrorCamera) ctx.scale(-1, 1);
     ctx.drawImage(camera, crop.x, crop.y, crop.size, crop.size, 0, 0, PANEL, PANEL);
     ctx.restore();
   }

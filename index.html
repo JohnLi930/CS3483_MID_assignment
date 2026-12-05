@@ -27,8 +27,9 @@
   canvas { display: block; width: 100% !important; height: auto !important; }
   footer { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-top: 14px; }
   .device { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  select, #camera-retry { max-width: min(100%, 260px); padding: 6px 9px; border: 1px solid #bdc9e2; border-radius: 7px; background: white; color: #172950; }
-  #camera-retry { cursor: pointer; }
+  select, .device button { max-width: min(100%, 260px); padding: 6px 9px; border: 1px solid #bdc9e2; border-radius: 7px; background: white; color: #172950; }
+  .device button { cursor: pointer; }
+  .device button[aria-pressed="true"] { background: #e9efff; border-color: #234fc2; }
   .status { color: #495877; font-size: .9rem; }
   #mode-help { margin-top: 10px; color: #495877; min-height: 1.5em; }
   :focus-visible { outline: 3px solid #597eea; outline-offset: 2px; }
@@ -60,6 +61,7 @@
       <div class="device">
         <label for="camera-select">Camera</label>
         <select id="camera-select"><option value="">Automatic</option></select>
+        <button type="button" id="camera-mirror" aria-pressed="true">Mirror preview</button>
         <button type="button" id="camera-retry" hidden>Restart camera</button>
       </div>
       <div class="status">
